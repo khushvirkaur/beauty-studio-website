@@ -1,0 +1,3 @@
+- [ ] Build the complete Lakmé Salon concept homepage with responsive sections and illustrative imagery.
+- [ ] Implement validated WhatsApp booking and an enquiry form that clearly stays local to the demo.
+- [ ] Verify page metadata, desktop/mobile layout, booking interactions, tests, and preview diagnostics.
