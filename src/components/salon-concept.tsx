@@ -34,13 +34,14 @@ import {
   whatsappBookingSchema,
   type AppointmentEnquiryValues,
   type CustomerConfirmationPayload,
+
   type WhatsAppBookingValues,
 } from "@/lib/salon-booking";
 import {
-  addAppointment,
-  recordCategoryClick,
-  recordSiteVisit,
-  updateVisitorHeartbeat,
+  addAppointmentInSupabase,
+  recordCategoryClickInSupabase,
+  recordSiteVisitInSupabase,
+  updateVisitorHeartbeatInSupabase,
 } from "@/lib/salon-admin";
 
 const salonAddress =
@@ -205,7 +206,7 @@ function Stars({ className = "" }: { className?: string }) {
 function WhatsAppIcon({ className = "w-5 h-5" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/>
+      <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z" />
     </svg>
   );
 }
@@ -397,11 +398,10 @@ function CustomerConfirmationBox({
 
   return (
     <div
-      className={`mt-4 rounded-xl border p-4 text-xs space-y-3 ${
-        dark
+      className={`mt-4 rounded-xl border p-4 text-xs space-y-3 ${dark
           ? "border-emerald-400/35 bg-emerald-950/30 text-zinc-100"
           : "border-emerald-600/30 bg-emerald-50 text-zinc-900"
-      }`}
+        }`}
       role="status"
     >
       <div className="flex items-center justify-between gap-2">
@@ -411,9 +411,8 @@ function CustomerConfirmationBox({
         <span className="opacity-75">{confirmation.phoneNumber}</span>
       </div>
       <pre
-        className={`whitespace-pre-wrap font-sans text-[11px] leading-relaxed rounded-lg p-2.5 border ${
-          dark ? "border-white/10 bg-black/35 text-zinc-200" : "border-black/10 bg-white/80 text-zinc-700"
-        }`}
+        className={`whitespace-pre-wrap font-sans text-[11px] leading-relaxed rounded-lg p-2.5 border ${dark ? "border-white/10 bg-black/35 text-zinc-200" : "border-black/10 bg-white/80 text-zinc-700"
+          }`}
       >
         {previewText}
       </pre>
@@ -437,11 +436,10 @@ function CustomerConfirmationBox({
         <button
           type="button"
           onClick={onCopy}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-medium transition-colors cursor-pointer ${
-            dark
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-medium transition-colors cursor-pointer ${dark
               ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
               : "border-black/15 bg-white text-zinc-800 hover:bg-zinc-100"
-          }`}
+            }`}
         >
           <Copy size={13} aria-hidden="true" />
           {copied ? "Copied ✓" : "Copy Info"}
@@ -498,7 +496,9 @@ function BookingForms({ today }: { today: string }) {
     }
     setWhatsAppErrors({});
     setWhatsAppMessageOpened(true);
-    const updatedState = addAppointment({
+    const bookingId = `APT-${String(Date.now()).slice(-6)}`;
+    void addAppointmentInSupabase({
+      id: bookingId,
       customerName: result.data.customerName,
       phoneNumber: result.data.phoneNumber,
       serviceCategory: result.data.serviceCategory,
@@ -507,9 +507,8 @@ function BookingForms({ today }: { today: string }) {
       notes: result.data.additionalMessage ?? "",
       source: "WhatsApp",
     });
-    const createdId = updatedState.appointments[0]?.id;
     setWhatsAppConfirmation({
-      ...(createdId ? { bookingId: createdId } : {}),
+      bookingId,
       customerName: result.data.customerName,
       phoneNumber: result.data.phoneNumber,
       serviceCategory: result.data.serviceCategory,
@@ -531,7 +530,9 @@ function BookingForms({ today }: { today: string }) {
     }
     setEnquiryErrors({});
     setEnquiryReady(true);
-    const updatedState = addAppointment({
+    const bookingId = `APT-${String(Date.now()).slice(-6)}`;
+    void addAppointmentInSupabase({
+      id: bookingId,
       customerName: result.data.fullName,
       phoneNumber: result.data.phoneNumber,
       email: result.data.email ?? "",
@@ -541,9 +542,8 @@ function BookingForms({ today }: { today: string }) {
       notes: result.data.additionalNotes ?? "",
       source: "Web Enquiry",
     });
-    const createdId = updatedState.appointments[0]?.id;
     const payload: CustomerConfirmationPayload = {
-      ...(createdId ? { bookingId: createdId } : {}),
+      bookingId,
       customerName: result.data.fullName,
       phoneNumber: result.data.phoneNumber,
       serviceCategory: result.data.serviceCategory,
@@ -782,11 +782,10 @@ function BookingForms({ today }: { today: string }) {
                   key={option.id}
                   type="button"
                   onClick={() => setEnquiryDeliveryChannel(option.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                    enquiryDeliveryChannel === option.id
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${enquiryDeliveryChannel === option.id
                       ? "bg-[#E31E49] border-[#E31E49] text-white"
                       : "bg-white/5 border-white/20 text-zinc-200 hover:bg-white/10"
-                  }`}
+                    }`}
                 >
                   {option.label}
                 </button>
@@ -832,17 +831,17 @@ export function SalonConceptPage() {
     document.documentElement.dataset["motionReady"] = "true";
     if (!visitRecordedRef.current) {
       visitRecordedRef.current = true;
-      recordSiteVisit();
+      void recordSiteVisitInSupabase();
     } else {
-      updateVisitorHeartbeat(true);
+      void updateVisitorHeartbeatInSupabase(true);
     }
 
     const heartbeatId = window.setInterval(() => {
-      updateVisitorHeartbeat(true);
+      void updateVisitorHeartbeatInSupabase(true);
     }, 15_000);
 
     const handleBeforeUnload = () => {
-      updateVisitorHeartbeat(false);
+      void updateVisitorHeartbeatInSupabase(false);
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
 
@@ -877,7 +876,7 @@ export function SalonConceptPage() {
       window.clearInterval(heartbeatId);
       window.removeEventListener("beforeunload", handleBeforeUnload);
       window.removeEventListener("scroll", updateScrollState);
-      updateVisitorHeartbeat(false);
+      void updateVisitorHeartbeatInSupabase(false);
     };
   }, []);
 
@@ -958,7 +957,7 @@ export function SalonConceptPage() {
             <a
               href="#services"
               className="hero-category-item"
-              onClick={() => recordCategoryClick("Hair Care")}
+              onClick={() => void recordCategoryClickInSupabase("Hair Care")}
             >
               <HairCareIcon className="hero-category-icon" />
               <span className="hero-category-label">Hair Care</span>
@@ -966,7 +965,7 @@ export function SalonConceptPage() {
             <a
               href="#services"
               className="hero-category-item"
-              onClick={() => recordCategoryClick("Skin Care")}
+              onClick={() => void recordCategoryClickInSupabase("Skin Care")}
             >
               <SkinCareIcon className="hero-category-icon" />
               <span className="hero-category-label">Skin Care</span>
@@ -974,7 +973,7 @@ export function SalonConceptPage() {
             <a
               href="#services"
               className="hero-category-item"
-              onClick={() => recordCategoryClick("Makeup")}
+              onClick={() => void recordCategoryClickInSupabase("Makeup")}
             >
               <MakeupIcon className="hero-category-icon" />
               <span className="hero-category-label">Makeup</span>
@@ -982,7 +981,7 @@ export function SalonConceptPage() {
             <a
               href="#services"
               className="hero-category-item"
-              onClick={() => recordCategoryClick("Facials")}
+              onClick={() => void recordCategoryClickInSupabase("Facials")}
             >
               <FacialsIcon className="hero-category-icon" />
               <span className="hero-category-label">Facials</span>
@@ -990,7 +989,7 @@ export function SalonConceptPage() {
             <a
               href="#bridal"
               className="hero-category-item"
-              onClick={() => recordCategoryClick("Bridal Services")}
+              onClick={() => void recordCategoryClickInSupabase("Bridal Services")}
             >
               <BridalIcon className="hero-category-icon" />
               <span className="hero-category-label">Bridal Services</span>
@@ -998,7 +997,7 @@ export function SalonConceptPage() {
             <a
               href="#services"
               className="hero-category-item"
-              onClick={() => recordCategoryClick("Nail Care")}
+              onClick={() => void recordCategoryClickInSupabase("Nail Care")}
             >
               <NailCareIcon className="hero-category-icon" />
               <span className="hero-category-label">Nail Care</span>

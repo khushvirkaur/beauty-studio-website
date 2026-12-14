@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock3,
   Copy,
+  Database,
   Download,
   Eye,
   EyeOff,
@@ -54,17 +55,23 @@ import {
   serviceCategories,
 } from "@/lib/salon-booking";
 import {
-  addAppointment,
-  changeAdminPassword,
+  SUPABASE_SCHEMA_SQL,
+  type SupabaseConnectionStatus,
+} from "@/lib/supabase";
+import {
+  addAppointmentInSupabase,
+  changeAdminPasswordInSupabase,
   computeAdminStats,
-  deleteAppointment,
+  deleteAppointmentInSupabase,
+  fetchAdminStateFromSupabase,
   formatAppointmentsCsv,
   getActiveVisitorCount,
   isAdminAuthenticated,
   loadAdminState,
-  resetAdminDemoData,
+  resetAdminDataInSupabase,
   setAdminAuthenticated,
-  updateAppointmentStatus,
+  syncAdminPasswordFromSupabase,
+  updateAppointmentStatusInSupabase,
   verifyAdminPassword,
   type AppointmentSource,
   type AppointmentStatus,
@@ -111,8 +118,13 @@ function AdminLoginGate({ onUnlock }: { onUnlock: () => void }) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    void syncAdminPasswordFromSupabase();
+  }, []);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    await syncAdminPasswordFromSupabase();
     if (!verifyAdminPassword(password)) {
       setError("Incorrect password. Please enter the admin passcode.");
       return;
@@ -243,9 +255,13 @@ function ChangePasswordModal({
     onClose();
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = changeAdminPassword(currentPassword, newPassword, confirmPassword);
+    const result = await changeAdminPasswordInSupabase(
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    );
     if (!result.ok) {
       setError(result.error);
       setSuccess(false);
@@ -410,6 +426,9 @@ export function AdminDashboard() {
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [notifyAppointment, setNotifyAppointment] = useState<SalonAppointment | null>(null);
   const [notifyCopied, setNotifyCopied] = useState(false);
+  const [supabaseStatus, setSupabaseStatus] = useState<SupabaseConnectionStatus>("not_configured");
+  const [sqlCopied, setSqlCopied] = useState(false);
+  const [showSchemaSql, setShowSchemaSql] = useState(false);
 
   // Appointments filters & add-booking modal state
   const [searchQuery, setSearchQuery] = useState("");
@@ -444,19 +463,30 @@ export function AdminDashboard() {
       new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
     );
 
-    const syncFromStorage = () => {
-      setData(loadAdminState());
+    let cancelled = false;
+    const syncAll = async () => {
+      const result = await fetchAdminStateFromSupabase();
+      if (cancelled) return;
+      setData(result.state);
+      setSupabaseStatus(result.status);
       setLastSyncedAt(
         new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
       );
     };
 
-    window.addEventListener("focus", syncFromStorage);
-    window.addEventListener("storage", syncFromStorage);
-    const intervalId = window.setInterval(syncFromStorage, 5000);
+    void syncAll();
+
+    const syncFromEvents = () => {
+      void syncAll();
+    };
+
+    window.addEventListener("focus", syncFromEvents);
+    window.addEventListener("storage", syncFromEvents);
+    const intervalId = window.setInterval(syncFromEvents, 5000);
     return () => {
-      window.removeEventListener("focus", syncFromStorage);
-      window.removeEventListener("storage", syncFromStorage);
+      cancelled = true;
+      window.removeEventListener("focus", syncFromEvents);
+      window.removeEventListener("storage", syncFromEvents);
       window.clearInterval(intervalId);
     };
   }, []);
@@ -501,20 +531,19 @@ export function AdminDashboard() {
     return <AdminLoginGate onUnlock={() => setIsUnlocked(true)} />;
   }
 
-  function handleRefresh() {
+  async function handleRefresh() {
     if (refreshState === "syncing") return;
     setRefreshState("syncing");
-    setData(loadAdminState());
+    const result = await fetchAdminStateFromSupabase();
+    setData(result.state);
+    setSupabaseStatus(result.status);
     setLastSyncedAt(
       new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
     );
+    setRefreshState("synced");
     window.setTimeout(() => {
-      setData(loadAdminState());
-      setRefreshState("synced");
-      window.setTimeout(() => {
-        setRefreshState("idle");
-      }, 2000);
-    }, 450);
+      setRefreshState("idle");
+    }, 2000);
   }
 
   function handleLogout() {
@@ -522,8 +551,8 @@ export function AdminDashboard() {
     setIsUnlocked(false);
   }
 
-  function handleStatusChange(id: string, status: AppointmentStatus) {
-    const updated = updateAppointmentStatus(id, status);
+  async function handleStatusChange(id: string, status: AppointmentStatus) {
+    const updated = await updateAppointmentStatusInSupabase(id, status);
     setData(updated);
     if (status === "Confirmed") {
       const confirmedApt = updated.appointments.find((apt) => apt.id === id) ?? null;
@@ -532,15 +561,17 @@ export function AdminDashboard() {
     }
   }
 
-  function handleDelete(id: string) {
-    setData(deleteAppointment(id));
+  async function handleDelete(id: string) {
+    const updated = await deleteAppointmentInSupabase(id);
+    setData(updated);
     if (notifyAppointment?.id === id) {
       setNotifyAppointment(null);
     }
   }
 
-  function handleResetDemo() {
-    setData(resetAdminDemoData());
+  async function handleResetDemo() {
+    const reset = await resetAdminDataInSupabase();
+    setData(reset);
     setNotifyAppointment(null);
   }
 
@@ -557,7 +588,7 @@ export function AdminDashboard() {
     URL.revokeObjectURL(url);
   }
 
-  function handleAddBookingSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleAddBookingSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (newBooking.customerName.trim().length < 2) {
       setAddFormError("Please enter the client's name.");
@@ -568,7 +599,7 @@ export function AdminDashboard() {
       return;
     }
     setAddFormError("");
-    const updated = addAppointment({
+    const { state: updated, appointment: createdApt } = await addAppointmentInSupabase({
       customerName: newBooking.customerName,
       phoneNumber: newBooking.phoneNumber,
       email: newBooking.email,
@@ -580,11 +611,8 @@ export function AdminDashboard() {
       status: "Confirmed",
     });
     setData(updated);
-    const createdApt = updated.appointments[0] ?? null;
-    if (createdApt) {
-      setNotifyAppointment(createdApt);
-      setNotifyCopied(false);
-    }
+    setNotifyAppointment(createdApt);
+    setNotifyCopied(false);
     setNewBooking({
       ...newBooking,
       customerName: "",
@@ -630,6 +658,22 @@ export function AdminDashboard() {
                 }`}
               />
               {activeNowCount} active now
+            </span>
+            <span
+              className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                supabaseStatus === "connected"
+                  ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
+                  : supabaseStatus === "tables_missing"
+                    ? "bg-amber-500/10 border-amber-500/25 text-amber-300"
+                    : "bg-white/5 border-white/10 text-zinc-400"
+              }`}
+            >
+              <Database size={12} aria-hidden="true" />
+              {supabaseStatus === "connected"
+                ? "Supabase Live"
+                : supabaseStatus === "tables_missing"
+                  ? "Supabase: Run SQL"
+                  : "Local Mode"}
             </span>
           </div>
 
@@ -687,6 +731,60 @@ export function AdminDashboard() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {supabaseStatus === "tables_missing" ? (
+          <div className="rounded-2xl border border-amber-500/35 bg-amber-950/25 p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-amber-200 flex items-center gap-2">
+                  <Database size={16} aria-hidden="true" />
+                  Supabase Connected — Database Tables Not Created Yet
+                </p>
+                <p className="text-xs text-zinc-300">
+                  Your Supabase URL &amp; key are linked. Copy the SQL below and run it once in{" "}
+                  <strong>Supabase Dashboard → SQL Editor</strong>, then click{" "}
+                  <strong>Verify Connection</strong>.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof navigator !== "undefined" && navigator.clipboard) {
+                      void navigator.clipboard.writeText(SUPABASE_SCHEMA_SQL);
+                    }
+                    setSqlCopied(true);
+                    window.setTimeout(() => setSqlCopied(false), 2000);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-black text-xs font-semibold px-3.5 py-2 transition-colors cursor-pointer"
+                >
+                  <Copy size={14} aria-hidden="true" />
+                  {sqlCopied ? "SQL Copied ✓" : "Copy Setup SQL"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSchemaSql((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 hover:bg-white/20 text-white text-xs font-medium px-3 py-2 transition-colors cursor-pointer"
+                >
+                  {showSchemaSql ? "Hide SQL" : "View SQL"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleRefresh()}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#E31E49] hover:bg-[#D50F4C] text-white text-xs font-medium px-3.5 py-2 transition-colors cursor-pointer"
+                >
+                  <RefreshCw size={14} aria-hidden="true" />
+                  Verify Connection
+                </button>
+              </div>
+            </div>
+            {showSchemaSql ? (
+              <pre className="max-h-64 overflow-auto rounded-xl border border-white/10 bg-[#0C0A0C] p-3 text-[11px] text-zinc-300 font-mono">
+                {SUPABASE_SCHEMA_SQL}
+              </pre>
+            ) : null}
+          </div>
+        ) : null}
+
         {notifyAppointment ? (
           <div
             className="rounded-2xl border border-emerald-500/35 bg-emerald-950/35 p-4 flex flex-wrap items-center justify-between gap-4"
